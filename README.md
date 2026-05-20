@@ -1,37 +1,115 @@
-# extension-biteword README
+# BiteWord
 
-This is software for writers (not software developers), that is currently in the form of a vscode extension
+A VS Code extension that turns plain-text `.bw` files into Word-like paginated rich-text documents — without giving up version control.
 
-primary purpose of this is to create a legitimate rich text editor to rival word, but that can be written/saved in as actual text in a markdown/txt type file so that git comparisons can be made.
+> **Why?** Word documents are binaries: you can't diff them, you can't branch them, you can't review prose changes the way you review code. BiteWord stores documents as human-readable Markdown with a couple of small extensions, while editing them in a familiar Word-style paginated UI.
 
-currently that comes in the form of a vscode extension. This is a perfect form for POC
+## Features
 
-for all intents and purposes, that language is currently markdown, but it's subject to mutate.
+- **Word-like editing surface.** Real paginated pages with configurable size and margins. Type, format, paginate — all live.
+- **Source you can read.** Documents are GitHub-flavored Markdown plus a Pandoc-style bracketed-span syntax for things Markdown can't express (font, size, color, alignment).
+- **Real-time round-trip.** Every keystroke is serialized back to the source file. Every external edit (e.g. from `git pull`) flows back into the preview without losing your caret.
+- **Toolbar styling.** Font, size, color, bold/italic/underline/strike, alignment.
+- **Pagination.** Real page heights with text-flow splitting and list-aware breaks.
+- **PDF export.** Browser-native via `window.print()`. No headless browser dependency.
+- **HTML export.** Standalone, styled, single-file.
+- **Reviewer-friendly diffs.** A canonicalizer flattens prose to one-sentence-per-line and sorts attributes — wire it up once with `BiteWord: Install Git Attributes` and `git diff` shows sentence-level changes instead of paragraph-level reflows.
 
-Possible Questions:
+## Quick start
 
-1. ### Why isn't word good enough?
+1. Install the extension (sideload the `.vsix`).
+2. Run **`BiteWord: New Document`** from the command palette and pick a location.
+3. Type. Use the toolbar. Watch the source `.bw` file update in real time.
+4. Run **`BiteWord: Export to PDF`** or **`BiteWord: Export to HTML`** when ready to share.
+5. (Optional) Run **`BiteWord: Install Git Attributes`** in any repository containing `.bw` files for prose-friendly diffs.
 
-   - as someone who used to write, and then learned to code, it's infuriating to go back to word. You lose easy text editing capabilities like `ctrl` + `atl` + `↓` to move a line down and any other ability to manipulate the actual underlying text, because you are essentially interacting with the presentation layer already instead of building the text to be presented
-   - there is not source control with word. This is such an obvious boon to solo writers and especially collaborators. Word only provides its in-built tracking, which is a total nightmare to work with
-   - most importantly Word is pretty much a closed-system monopoly. There is really nothing comporable to it, besides google docs, which i think suffers from many of the same pitfalls. It would be good for the world to give it a solid competitor that is open-source and extendable
+## File format (`.bw`)
 
-2. ### Why isn't markdown good enough
+```markdown
+---
+pageSize: A4
+marginTB: 72
+marginLR: 72
+bodyFont: Georgia
+bodyFontSize: 12
+headerFont: Georgia
+headerFontSize: 14
+lineHeightFactor: 1.5
+---
 
-   - main reason is pagination. You cannot format markdown to split text/elements between rigidly defined "pages". This gives you no control of how you want work to published/printed. By using a markdown-esque language as the editing layer, and then an html intermediary, you give the writer the ability to publish the text in many ways. Formating can change on the fly to suite where you want to publish to, be it a pdf, printer, Medium article, substack article, etc...
-   - it lacks things critical to word/rich text editing. Two prime examples would be text justification and white space recognition
-   - ### Sub Question: Aren't you just describing a new text parser?
-     - kind of. A new parser is certainly part of it, but it's really a parser on top of a parser, which splits the html/text into the correct format. Currently this uses a standard md parser, but then manipulates the output
-     - we would also want better text "decorations" in the text editor itself that recognize new extensions of the markdown-esque language, like justification tags
+# Chapter 1
 
-3. ### This sounds kind of boring?
+Plain prose flows as Markdown. **Bold**, *italic*, `code` work as you'd expect.
 
-   - it kind of is, which may be the reason no one has doen a good job on it yet. It's a lot of nitty-gritty rn and getting the nitty-gritty in place is certainly not super exciting work. It is educational though: one thing that has been shocking for me is to explore how much functionality I just take for granted from a browser/native computer (printing??!). Build a standalone reliable engine to do this presents all kinds of opportunities - see my TODO list which only hints at some of the ideas for where this could go
+Rich styling that Markdown can't express uses bracketed spans:
 
-4. ### Where's it at now?
-   - after many many iterations, i now have it reliably splitting text to respect predefined page-sizes and margins. Currently iterating on ways to print to a local printer - this is a problem that could be worthy of an extension itself.
-   - It has also presented a more central problem which is making the output html to be a highly portable document (the css needs to come along for the ride and be interpretable by whatever rendering agent is controlling the print formatting, which kind of implies our rendering agent should control the print formatting)
+This sentence has [a red, large word]{color=#c00 size=18 bold} in it.
 
-Below is a really rough example, but it basically shows that it calculates element height reliably and split's text at the right place. (still need to handle splittling lists, code blocks, etcs)
+Block alignment is expressed as an `align` attribute on a span wrapping the whole block:
 
-![Alt text](assets/image.png)
+[This paragraph is centered.]{align=center}
+```
+
+### Supported front matter keys
+
+| Key | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `pageSize` | `A4 \| A5 \| Letter \| Legal` | `A4` | |
+| `marginTB`, `marginLR` | number or string | `72` | px by default; accepts `1in`, `2.54cm`, `25mm`, `72pt` |
+| `bodyFont`, `headerFont` | string | `Georgia` | any installed font |
+| `bodyFontSize`, `headerFontSize` | number | `12`, `14` | pt |
+| `lineHeightFactor` | number | `1.5` | multiplied by `bodyFontSize` |
+| `paragraphIndent` | number | `0` | em |
+
+### Bracketed-span attributes
+
+| Attribute | Values |
+| --- | --- |
+| `font` | font family name |
+| `size` | pt number |
+| `color`, `bgcolor` | any CSS color |
+| `bold`, `italic`, `underline`, `strike` | boolean (no value) |
+| `align` | `left`, `center`, `right`, `justify` |
+| `class` | CSS class name |
+
+## Diff workflow
+
+```sh
+# One-time setup, per repository:
+# (Via the command palette: BiteWord: Install Git Attributes)
+# Adds *.bw diff=biteword to .gitattributes and configures git locally.
+
+git diff README.bw
+# Shows sentence-level changes, regardless of how lines wrap in your source.
+```
+
+The canonicalizer is also installed as a CLI: `npx biteword-canonicalize path/to/file.bw`.
+
+## Architecture
+
+- **Editor:** `CustomTextEditorProvider` renders a webview containing the paginated document. The webview is the source of truth for the in-progress edits; it serializes to `.bw` source on every change (debounced).
+- **Parser:** `marked` for markdown, `gray-matter` for YAML front matter, plus a bracketed-span preprocessor.
+- **Pagination:** in-webview measurement using `Range.getClientRects`, with text-aware splitting that backs up to word boundaries.
+- **Canonicalizer:** a pure Node CLI (`out/canonicalize-cli.js`) used as a git `textconv` driver.
+
+## Limitations (MVP)
+
+- Bracketed spans cannot nest or contain `[` / `]` in their text.
+- Tables, footnotes and complex Pandoc divs are not yet supported.
+- `.docx` export is not implemented (use HTML export and open in Word).
+- The pagination algorithm splits paragraphs and lists but not nested lists or table rows.
+
+## Development
+
+```sh
+npm install
+npm run build       # one-shot esbuild
+npm run watch       # rebuild on change
+npm test            # unit tests via @vscode/test-electron
+```
+
+Press `F5` in VS Code to launch an Extension Development Host with BiteWord loaded.
+
+## License
+
+See `LICENSE` (MIT).

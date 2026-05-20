@@ -1,12 +1,44 @@
 import * as vscode from "vscode";
-import { getNonce, getCurrentTheme } from "./utils";
+import { getNonce } from "./utils";
+import { parseSource } from "./format/parse";
+import { parseFrontMatter, stringifyFrontMatter } from "./format/frontmatter";
+import { settingsToCss } from "./theme";
+import { getOutput } from "./extension";
 
-export class BiteWordPreviewProvider
-  implements vscode.CustomTextEditorProvider
-{
+interface HostMessage {
+  type: "init" | "update" | "settings" | "command";
+  text?: string;
+  html?: string;
+  css?: string;
+  origin?: "external" | "initial";
+  name?: string;
+}
+
+interface WebviewMessage {
+  type: "ready" | "edit" | "command" | "log" | "settings";
+  text?: string;
+  name?: string;
+  level?: "log" | "warn" | "error";
+  msg?: string;
+  patch?: Record<string, unknown>;
+}
+
+/** Per-editor active webview registry, used by commands (export, etc.). */
+const activeWebviews = new Set<vscode.WebviewPanel>();
+
+export function getActiveBitewordPanel(): vscode.WebviewPanel | undefined {
+  for (const p of activeWebviews) {
+    if (p.active) return p;
+  }
+  return undefined;
+}
+
+export class BiteWordPreviewProvider implements vscode.CustomTextEditorProvider {
+  public static readonly viewType = "biteword.preview";
+
   public static register(context: vscode.ExtensionContext): vscode.Disposable {
     const provider = new BiteWordPreviewProvider(context);
-    const providerRegistration = vscode.window.registerCustomEditorProvider(
+    return vscode.window.registerCustomEditorProvider(
       BiteWordPreviewProvider.viewType,
       provider,
       {
@@ -16,10 +48,8 @@ export class BiteWordPreviewProvider
         },
       }
     );
-    return providerRegistration;
   }
 
-  private static readonly viewType = "biteword.preview";
   constructor(private readonly context: vscode.ExtensionContext) {}
 
   public async resolveCustomTextEditor(
@@ -27,138 +57,148 @@ export class BiteWordPreviewProvider
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken
   ): Promise<void> {
-    // Setup initial content for the webview
+    activeWebviews.add(webviewPanel);
     webviewPanel.webview.options = {
       enableScripts: true,
       localResourceRoots: [
         vscode.Uri.joinPath(this.context.extensionUri, "assets"),
       ],
     };
-    webviewPanel.webview.html = await this.getHtmlForWebview(
-      webviewPanel.webview
-    );
+    webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
 
-    function updateWebview() {
-      const text = document.getText();
-      console.log("updating webview in preview.ts");
-      webviewPanel.webview
-        .postMessage({
-          type: "update",
-          text: text,
-        })
-        .then((fulfilled) => {
-          console.log("fulfilled :>> ", fulfilled);
-        });
-    }
+    /** Track last text we pushed into the document via webview edit, so we
+     *  can ignore the resulting onDidChangeTextDocument event and avoid an
+     *  echo loop. */
+    let lastTextFromWebview: string | undefined;
 
-    // Hook up event handlers so that we can synchronize the webview with the text document.
-    // The text document acts as our model, so we have to sync change in the document to our
-    // editor and sync changes in the editor back to the document.
-    // Remember that a single text document can also be shared between multiple custom
-    // editors (this happens for example when you split a custom editor)
-    const changeDocumentSubscription = vscode.workspace.onDidChangeTextDocument(
-      (e) => {
-        console.log("document changed", e);
-        console.log("document :>> ", document);
-        if (e.document.uri.toString() === document.uri.toString()) {
-          console.log("matching document changed, updating webview");
-          // TODO the editor is not receiving the message from updateWebview when called here
-          updateWebview();
-        }
+    const post = (msg: HostMessage) => {
+      webviewPanel.webview.postMessage(msg).then(undefined, (err) => {
+        getOutput().appendLine(`postMessage failed: ${err}`);
+      });
+    };
+
+    const sendDocument = (origin: "external" | "initial") => {
+      const source = document.getText();
+      let html = "";
+      let css = "";
+      try {
+        const parsed = parseSource(source);
+        html = parsed.html;
+        css = settingsToCss(parsed.settings);
+      } catch (err) {
+        getOutput().appendLine(`parse error: ${err}`);
+        html = `<p style="color:#c00">Parse error: ${escapeHtml(String(err))}</p>`;
       }
-    );
+      post({ type: origin === "initial" ? "init" : "update", text: source, html, css, origin });
+    };
 
-    const openDocument = vscode.workspace.onDidOpenTextDocument((e) => {
-      console.log("document opened", e, document);
-      if (e.uri.toString() === document.uri.toString()) {
-        updateWebview();
+    const changeSub = vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.document.uri.toString() !== document.uri.toString()) return;
+      const current = e.document.getText();
+      if (lastTextFromWebview !== undefined && current === lastTextFromWebview) {
+        // This is the echo of our own edit; drop it.
+        return;
       }
+      sendDocument("external");
     });
 
-    // Make sure we get rid of the listener when our editor is closed.
     webviewPanel.onDidDispose(() => {
-      console.log("disposing webview");
-      changeDocumentSubscription.dispose();
-      openDocument.dispose();
+      activeWebviews.delete(webviewPanel);
+      changeSub.dispose();
     });
 
-    // Receive message from the webview.
-    webviewPanel.webview.onDidReceiveMessage((e) => {
-      console.log("received message", e);
-      switch (e.type) {
-        case "change":
-          this.updateTextDocument(document, e.value);
+    webviewPanel.webview.onDidReceiveMessage((msg: WebviewMessage) => {
+      switch (msg.type) {
+        case "ready":
+          sendDocument("initial");
+          return;
+        case "edit": {
+          if (typeof msg.text !== "string") return;
+          // The webview only knows the body; preserve front matter from the source.
+          const current = document.getText();
+          const fm = parseFrontMatter(current);
+          const newBody = msg.text;
+          const newText = fm.hadFrontMatter
+            ? stringifyFrontMatter(fm.data, newBody)
+            : newBody;
+          if (newText === current) return;
+          lastTextFromWebview = newText;
+          this.updateTextDocument(document, newText);
+          return;
+        }
+        case "log":
+          getOutput().appendLine(`[webview ${msg.level}] ${msg.msg}`);
+          return;
+        case "settings": {
+          if (!msg.patch) return;
+          const current = document.getText();
+          const fm = parseFrontMatter(current);
+          const data: Record<string, unknown> = { ...(fm.data || {}), ...msg.patch };
+          // Drop undefined/null keys to keep FM tidy.
+          for (const k of Object.keys(data)) {
+            if (data[k] === undefined || data[k] === null || data[k] === "") delete data[k];
+          }
+          const newText = stringifyFrontMatter(data, fm.body);
+          if (newText === current) return;
+          lastTextFromWebview = newText;
+          this.updateTextDocument(document, newText);
+          return;
+        }
+        case "command":
+          // Forwarded for export pipeline (Phase 6).
+          return;
       }
     });
-    updateWebview();
+  }
+
+  private updateTextDocument(document: vscode.TextDocument, text: string): Thenable<boolean> {
+    const edit = new vscode.WorkspaceEdit();
+    const fullRange = new vscode.Range(
+      document.positionAt(0),
+      document.positionAt(document.getText().length)
+    );
+    edit.replace(document.uri, fullRange, text);
+    return vscode.workspace.applyEdit(edit);
   }
 
   private getHtmlForWebview(webview: vscode.Webview): string {
-    // Local path to script and css for the webview
-    const scriptUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.context.extensionUri, "assets", "editor.js")
-    );
-    const styleResetUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.context.extensionUri, "assets", "reset.css")
-    );
-    const styleVSCodeUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.context.extensionUri, "assets", "vscode.css")
-    );
-    const styleMainUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(this.context.extensionUri, "assets", "editor.css")
-    );
-    const toolkitUri = webview.asWebviewUri(
-      vscode.Uri.joinPath(
-        this.context.extensionUri,
-        "node_modules",
-        "@vscode",
-        "webview-ui-toolkit",
-        "dist",
-        "toolkit.js"
-      )
-    );
-    // Use a nonce to whitelist which scripts can be run
-    // <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+    const asset = (...p: string[]) =>
+      webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, "assets", ...p));
+    const scriptUri = asset("editor.bundle.js");
+    const resetUri = asset("reset.css");
+    const vscodeUri = asset("vscode.css");
+    const editorUri = asset("editor.css");
     const nonce = getNonce();
-    const theme = getCurrentTheme();
-    return `
-      <!DOCTYPE html>
-      <html lang="en">
-        <head>
-          <meta charset="UTF-8">
-          <!--
-          Use a content security policy to only allow loading images from https or from our extension directory,
-          and only allow scripts that have a specific nonce.
-          <script type="module" nonce="${nonce}" src="${toolkitUri}"></script>
-          -->
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link href="${styleResetUri}" rel="stylesheet" />
-          <link href="${styleVSCodeUri}" rel="stylesheet" />
-          <link href="${styleMainUri}" rel="stylesheet" />
-          <title>biteWord</title>
-          <style>
-          ${theme.style()}
-          </style>
-        </head>
-        <body>
-          <div id="toolbar">
-          </div>
-          <div id="page"></div>
-              <script nonce="${nonce}" src="${scriptUri}"></script>
-        </body>
-      </html>`;
+    const csp = [
+      `default-src 'none'`,
+      `img-src ${webview.cspSource} https: data:`,
+      `style-src ${webview.cspSource} 'unsafe-inline'`,
+      `font-src ${webview.cspSource} https: data:`,
+      `script-src 'nonce-${nonce}'`,
+    ].join("; ");
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="${resetUri}" rel="stylesheet">
+  <link href="${vscodeUri}" rel="stylesheet">
+  <link href="${editorUri}" rel="stylesheet">
+  <title>BiteWord</title>
+  <style id="bw-doc-style"></style>
+</head>
+<body>
+  <div id="toolbar"></div>
+  <div id="pages"></div>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
   }
+}
 
-  /**
-   * Write out the json to a given document.
-   */
-  private updateTextDocument(document: vscode.TextDocument, text: any) {
-    const edit = new vscode.WorkspaceEdit();
-    edit.replace(
-      document.uri,
-      new vscode.Range(0, 0, document.lineCount, 0),
-      text
-    );
-    return vscode.workspace.applyEdit(edit);
-  }
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c] as string));
 }

@@ -1,116 +1,38 @@
-export enum TagNames {
-  h1 = "H1",
-  h2 = "H2",
-  h3 = "H3",
-  h4 = "H4",
-  h5 = "H5",
-  h6 = "H6",
-  p = "P",
-  span = "SPAN",
-  div = "DIV",
-  ul = "UL",
-  ol = "OL",
-  li = "LI",
-  table = "TABLE",
-  tr = "TR",
-  td = "TD",
-  th = "TH",
-  thead = "THEAD",
-  tbody = "TBODY",
-  tfoot = "TFOOT",
-  blockquote = "BLOCKQUOTE",
-  pre = "PRE",
-  code = "CODE",
-  img = "IMG",
-  a = "A",
-  br = "BR",
-  hr = "HR",
-  em = "EM",
-  strong = "STRONG",
-  i = "I",
-  b = "B",
-  u = "U",
-  s = "S",
-  strike = "STRIKE",
-  sup = "SUP",
-  sub = "SUB",
-  mark = "MARK",
-  small = "SMALL",
-  big = "BIG",
-  center = "CENTER",
-  font = "FONT",
-}
-
 export enum FontFamily {
-  andaleMono = "Andale Mono",
   arial = "Arial",
   avenir = "Avenir",
   avenirNext = "Avenir Next",
-  comicSansMs = "Comic Sans MS",
+  cambria = "Cambria",
   courierNew = "Courier New",
   georgia = "Georgia",
   helvetica = "Helvetica",
-  impact = "Impact",
   inter = "Inter",
+  openSans = "Open Sans",
+  tahoma = "Tahoma",
   timesNewRoman = "Times New Roman",
   trebuchetMs = "Trebuchet MS",
   verdana = "Verdana",
-  webdings = "Webdings",
-  openSans = "Open Sans",
-  tahoma = "Tahoma",
 }
 
 export enum FontSizes {
+  xsmall = 8,
   small = 10,
   medium = 12,
   large = 14,
-  xlarge = 16,
-  xxlarge = 18,
+  xlarge = 18,
+  xxlarge = 24,
+  display = 32,
 }
 
 export interface PageLayout {
-  width: number;
-  height: number;
-  marginLR: number;
-  marginTB: number;
+  width: number;   // px @ 96dpi
+  height: number;  // px @ 96dpi
 }
 
-export interface SplitElement {
-  html: string;
-  text: string;
-  tagName: string;
-  height: number;
-  width?: number;
-}
-
-export interface Config {
-  bodyFont: FontFamily;
-  headerFont: FontFamily;
-  bodyFontSize: number;
-  headerFontSize: number;
-  paragraphIndent: number;
-}
-
-export const DEFAULT_CONFIG: Config = {
-  bodyFont: FontFamily.arial,
-  headerFont: FontFamily.arial,
-  bodyFontSize: FontSizes.medium,
-  headerFontSize: FontSizes.medium,
-  paragraphIndent: 0,
-};
-
-enum PagesSizeNames {
-  A4 = "A4",
-  A5 = "A5",
-  A6 = "A6",
-  B5 = "B5",
-}
-
-type PageMapping = { [key in PagesSizeNames]: PageLayout };
-
-export const PAGE_SIZES: PageMapping = {
-  A4: { width: 595, height: 842, marginLR: 50, marginTB: 50 },
-  A5: { width: 420, height: 595, marginLR: 50, marginTB: 50 },
-  A6: { width: 297, height: 420, marginLR: 50, marginTB: 50 },
-  B5: { width: 499, height: 709, marginLR: 50, marginTB: 50 },
-};
+/** Page sizes in CSS px at 96dpi (matches what the browser will render). */
+export const PAGE_SIZES = {
+  A4:     { width: 794,  height: 1123 },
+  A5:     { width: 559,  height: 794  },
+  Letter: { width: 816,  height: 1056 },
+  Legal:  { width: 816,  height: 1344 },
+} as const;
