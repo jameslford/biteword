@@ -2,7 +2,14 @@ import { onHostMessage, post, log, HostMessage } from "./message";
 import { serializeBody } from "../format/serialize";
 import { captureCaret, restoreCaret } from "./caret";
 import { paginate } from "./paginate";
-import { buildToolbar } from "./toolbar";
+import {
+  applyStyle,
+  setAlign,
+  toggleBold,
+  toggleItalic,
+  toggleStrike,
+  toggleUnderline,
+} from "./selection-style";
 
 const PAGES_ROOT = () => document.getElementById("pages") as HTMLElement;
 const DOC_STYLE = () => document.getElementById("bw-doc-style") as HTMLStyleElement;
@@ -168,19 +175,39 @@ function onHost(msg: HostMessage) {
       return;
     case "command":
       if (msg.name === "print") window.print();
+      else if (msg.name === "format" && msg.action) applyFormat(msg.action, msg.value);
       return;
   }
 }
 
-function boot() {
-  buildToolbar(document.getElementById("toolbar") as HTMLElement, {
-    onFormat: () => {
-      // Toolbar mutates the DOM directly; treat as user input.
-      if (editDebounce !== undefined) window.clearTimeout(editDebounce);
-      editDebounce = window.setTimeout(emitEdit, 50);
-      scheduleRepaginate();
-    },
+function applyFormat(action: string, value?: string | number) {
+  if (action === "bold") toggleBold();
+  else if (action === "italic") toggleItalic();
+  else if (action === "underline") toggleUnderline();
+  else if (action === "strike") toggleStrike();
+  else if (action === "font" && typeof value === "string") applyStyle({ font: value });
+  else if (action === "size" && typeof value === "number") applyStyle({ size: value });
+  else if (action === "color" && typeof value === "string") applyStyle({ color: value });
+  else if (action === "bgcolor" && typeof value === "string") applyStyle({ bgcolor: value });
+  else if (action === "align" && (value === "left" || value === "center" || value === "right" || value === "justify")) setAlign(value);
+  else return;
+  if (editDebounce !== undefined) window.clearTimeout(editDebounce);
+  editDebounce = window.setTimeout(emitEdit, 50);
+  scheduleRepaginate();
+}
+
+function registerKeyboardShortcuts() {
+  document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const action = event.key.toLowerCase();
+    if (action !== "b" && action !== "i" && action !== "u") return;
+    event.preventDefault();
+    applyFormat(action === "b" ? "bold" : action === "i" ? "italic" : "underline");
   });
+}
+
+function boot() {
+  registerKeyboardShortcuts();
   PAGES_ROOT().addEventListener("input", handleInput, true);
   onHostMessage(onHost);
   post({ type: "ready" });

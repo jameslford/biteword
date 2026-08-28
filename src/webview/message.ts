@@ -17,6 +17,8 @@ export interface HostUpdate {
 export interface HostCommand {
   type: "command";
   name: string;
+  action?: string;
+  value?: string | number;
 }
 
 export type HostMessage = HostInit | HostUpdate | HostCommand;

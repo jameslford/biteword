@@ -1,8 +1,9 @@
 import * as vscode from "vscode";
 import { getNonce } from "./utils";
 import { parseSource } from "./format/parse";
-import { parseFrontMatter, stringifyFrontMatter } from "./format/frontmatter";
+import { parseFrontMatter, settingsFromSource, stringifyFrontMatter } from "./format/frontmatter";
 import { settingsToCss } from "./theme";
+import { DocSettings, DocSettingsPartial } from "./theme";
 import { getOutput } from "./extension";
 
 interface HostMessage {
@@ -12,6 +13,8 @@ interface HostMessage {
   css?: string;
   origin?: "external" | "initial";
   name?: string;
+  action?: string;
+  value?: string | number;
 }
 
 interface WebviewMessage {
@@ -24,10 +27,10 @@ interface WebviewMessage {
 }
 
 /** Per-editor active webview registry, used by commands (export, etc.). */
-const activeWebviews = new Set<vscode.WebviewPanel>();
+const activeWebviews = new Map<vscode.WebviewPanel, vscode.TextDocument>();
 
 export function getActiveBitewordPanel(): vscode.WebviewPanel | undefined {
-  for (const p of activeWebviews) {
+  for (const p of activeWebviews.keys()) {
     if (p.active) return p;
   }
   return undefined;
@@ -35,12 +38,14 @@ export function getActiveBitewordPanel(): vscode.WebviewPanel | undefined {
 
 export class BiteWordPreviewProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = "biteword.preview";
+  private readonly activeDocumentChangeEmitter = new vscode.EventEmitter<void>();
 
-  public static register(context: vscode.ExtensionContext): vscode.Disposable {
-    const provider = new BiteWordPreviewProvider(context);
+  public readonly onDidChangeActiveDocument = this.activeDocumentChangeEmitter.event;
+
+  public register(): vscode.Disposable {
     return vscode.window.registerCustomEditorProvider(
       BiteWordPreviewProvider.viewType,
-      provider,
+      this,
       {
         webviewOptions: {
           enableFindWidget: true,
@@ -52,12 +57,43 @@ export class BiteWordPreviewProvider implements vscode.CustomTextEditorProvider 
 
   constructor(private readonly context: vscode.ExtensionContext) {}
 
+  public getActiveDocumentSettings(): DocSettings | undefined {
+    const document = this.getActiveDocument();
+    return document ? settingsFromSource(document.getText()) : undefined;
+  }
+
+  public async applySettingsToActiveDocument(patch: DocSettingsPartial): Promise<void> {
+    const document = this.getActiveDocument();
+    if (!document) return;
+    const current = document.getText();
+    const fm = parseFrontMatter(current);
+    const data: DocSettingsPartial = { ...(fm.data || {}), ...patch };
+    for (const key of Object.keys(data) as Array<keyof DocSettingsPartial>) {
+      if (data[key] === undefined || data[key] === null || data[key] === "") delete data[key];
+    }
+    const newText = stringifyFrontMatter(data, fm.body);
+    if (newText !== current) await this.updateTextDocument(document, newText);
+  }
+
+  public applyTextFormatToActiveDocument(action: string, value?: string | number): void {
+    const panel = getActiveBitewordPanel();
+    panel?.webview.postMessage({ type: "command", name: "format", action, value });
+  }
+
+  private getActiveDocument(): vscode.TextDocument | undefined {
+    for (const [panel, document] of activeWebviews) {
+      if (panel.active) return document;
+    }
+    return undefined;
+  }
+
   public async resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
     _token: vscode.CancellationToken
   ): Promise<void> {
-    activeWebviews.add(webviewPanel);
+    activeWebviews.set(webviewPanel, document);
+    this.activeDocumentChangeEmitter.fire();
     webviewPanel.webview.options = {
       enableScripts: true,
       localResourceRoots: [
@@ -100,11 +136,18 @@ export class BiteWordPreviewProvider implements vscode.CustomTextEditorProvider 
         return;
       }
       sendDocument("external");
+      if (webviewPanel.active) this.activeDocumentChangeEmitter.fire();
+    });
+
+    const viewStateSub = webviewPanel.onDidChangeViewState(() => {
+      this.activeDocumentChangeEmitter.fire();
     });
 
     webviewPanel.onDidDispose(() => {
       activeWebviews.delete(webviewPanel);
       changeSub.dispose();
+      viewStateSub.dispose();
+      this.activeDocumentChangeEmitter.fire();
     });
 
     webviewPanel.webview.onDidReceiveMessage((msg: WebviewMessage) => {
@@ -189,7 +232,6 @@ export class BiteWordPreviewProvider implements vscode.CustomTextEditorProvider 
   <style id="bw-doc-style"></style>
 </head>
 <body>
-  <div id="toolbar"></div>
   <div id="pages"></div>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>

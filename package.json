@@ -14,14 +14,29 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [
-    "onCustomEditor:biteword.preview"
-  ],
   "main": "./out/extension.js",
   "bin": {
     "biteword-canonicalize": "./out/canonicalize-cli.js"
   },
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "biteword",
+          "title": "BiteWord",
+          "icon": "./assets/images/bt.svg"
+        }
+      ]
+    },
+    "views": {
+      "biteword": [
+        {
+          "type": "webview",
+          "id": "biteword.sidebar",
+          "name": "Document"
+        }
+      ]
+    },
     "customEditors": [
       {
         "viewType": "biteword.preview",

@@ -9,10 +9,20 @@
  */
 import { StyleAttrs, attrsToInlineStyle, attrsToSource, parseAttrs } from "../format/style-spans";
 
+let lastEditableRange: Range | undefined;
+
+document.addEventListener("selectionchange", () => {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+  const range = selection.getRangeAt(0);
+  if (isInEditable(range.commonAncestorContainer)) lastEditableRange = range.cloneRange();
+});
+
 export function applyStyle(patch: Partial<StyleAttrs>): void {
   const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return;
-  const range = sel.getRangeAt(0);
+  if (!sel) return;
+  const range = editableRange(sel);
+  if (!range) return;
   if (!isInEditable(range.commonAncestorContainer)) return;
 
   if (range.collapsed) {
@@ -48,8 +58,10 @@ export function toggleStrike() { applyStyle({ strike: !readActive().strike }); }
 export function setAlign(align: "left" | "center" | "right" | "justify") {
   // Alignment goes on the block, not an inline span.
   const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return;
-  const block = nearestBlock(sel.getRangeAt(0).startContainer);
+  if (!sel) return;
+  const range = editableRange(sel);
+  if (!range) return;
+  const block = nearestBlock(range.startContainer);
   if (!block) return;
   (block as HTMLElement).style.textAlign = align;
 }
@@ -85,8 +97,10 @@ function nearestBlock(node: Node): Element | null {
 /** Read merged style attrs of the closest span ancestor of the caret. */
 export function readActive(): StyleAttrs {
   const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return {};
-  let n: Node | null = sel.getRangeAt(0).startContainer;
+  if (!sel) return {};
+  const range = editableRange(sel);
+  if (!range) return {};
+  let n: Node | null = range.startContainer;
   while (n) {
     if (n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === "SPAN") {
       const data = (n as Element).getAttribute("data-bw-style");
@@ -95,4 +109,15 @@ export function readActive(): StyleAttrs {
     n = n.parentNode;
   }
   return {};
+}
+
+function editableRange(selection: Selection): Range | undefined {
+  if (selection.rangeCount > 0) {
+    const current = selection.getRangeAt(0);
+    if (isInEditable(current.commonAncestorContainer)) return current;
+  }
+  if (!lastEditableRange || !lastEditableRange.commonAncestorContainer.isConnected) return undefined;
+  selection.removeAllRanges();
+  selection.addRange(lastEditableRange);
+  return lastEditableRange;
 }
