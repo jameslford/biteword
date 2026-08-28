@@ -2,7 +2,6 @@
  * Canonicalize a .bw source file for diffing.
  *
  * - One sentence per line within paragraphs (semantic line breaks).
- * - Style-span attributes sorted into canonical order.
  * - Front matter keys sorted.
  * - Line endings normalized to \n.
  * - Trailing whitespace stripped.
@@ -12,9 +11,6 @@
  */
 
 import { parseFrontMatter } from "./frontmatter";
-import { parseAttrs, attrsToSource } from "./style-spans";
-
-const SPAN_RE = /\[([^\[\]\n]+)\]\{([^{}\n]+)\}/g;
 const SENTENCE_END = /([.?!])(["'\)\]]*)(\s+)(?=[A-Z"'\[(])/g;
 
 // Common abbreviations that should NOT trigger a sentence break.
@@ -39,25 +35,17 @@ export function canonicalize(source: string): string {
 
 function canonicalizeBody(body: string): string {
   const normalized = body.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "");
-  const blocks = normalized.split(/\n{2,}/);
-  return blocks
-    .map(canonicalizeBlock)
-    .filter((b) => b.length > 0)
-    .join("\n\n") + (normalized.endsWith("\n") ? "\n" : "");
+  const parts = normalized.split(/(\n{2,})/);
+  const output = parts.map(part => /^\n{2,}$/.test(part) ? part : canonicalizeBlock(part)).join("");
+  return normalized.endsWith("\n") && !output.endsWith("\n") ? `${output}\n` : output;
 }
 
 function canonicalizeBlock(block: string): string {
-  // Canonicalize style spans inside the block first.
-  const withSpans = block.replace(SPAN_RE, (_m, inner: string, raw: string) => {
-    const attrs = parseAttrs(raw);
-    return `[${inner}]{${attrsToSource(attrs)}}`;
-  });
-
   // Don't sentence-split block constructs that have meaningful line structure.
-  if (isStructuredBlock(withSpans)) return withSpans;
+  if (isStructuredBlock(block)) return block;
 
   // Flatten internal newlines (markdown ignores single newlines in paragraphs).
-  const flat = withSpans.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+  const flat = block.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
   return splitSentences(flat).join("\n");
 }
 

@@ -1,29 +1,27 @@
----
-pageSize: A4
-marginTB: 1in
-marginLR: 1in
-bodyFont: Georgia
-bodyFontSize: 12
----
-
 # The Sample Document
 
-This is a regular paragraph written in BiteWord. You can mix **bold**, *italic*, and `inline code` freely, the same way you would in markdown.
+This is ordinary Markdown. You can use **bold**, *italic*, `inline code`, links,
+images, lists, and the rest of the normal Markdown writing experience.
 
-For things markdown can't express, BiteWord adds bracketed style spans: [this phrase is in red](){color=#c00 bold} — actually that example is wrong, the bracketed form is `[text]{attrs}`. Let's try again: [this phrase is in red]{color=#c00 bold}.
 
-You can also change the [font]{font=Courier size=14} of a [single]{font="Times New Roman" italic} word.
+That empty line creates visible vertical space in the paginated preview.
+
+
+
+Three empty lines create three lines of space. Element styling belongs in
+`biteword-theme.yml`, so every heading or paragraph remains consistent throughout
+a book.
 
 ## Lists work too
 
 - First point
 - Second point
-- Third point with [emphasis]{bold underline}
+- Third point with **Markdown emphasis**
 
 1. Numbered
 2. Lists
 3. As well
 
-> Block quotes are supported, and render in italics by default.
+> Block quotes are supported and can be styled globally by the theme.
 
-That's the whole sample for now. Type in the editor — every keystroke updates this file in real time.
+Edit this file in VS Code, then run **BiteWord: Open Preview**.

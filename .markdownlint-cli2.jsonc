@@ -1,0 +1,11 @@
+{
+  "overrides": [
+    {
+      "filter": ["*.bw", "**/*.bw"],
+      "config": {
+        "MD012": false
+      },
+      "combine": "merge"
+    }
+  ]
+}

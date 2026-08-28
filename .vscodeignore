@@ -4,13 +4,16 @@ src/**
 build/**
 .gitignore
 .gitattributes
+.markdownlint-cli2.jsonc
 .yarnrc
 vsc-extension-quickstart.md
 **/tsconfig.json
 **/.eslintrc.json
 **/*.map
 **/*.ts
-out/test/**
+out/**
+!out/extension.js
+!out/canonicalize-cli.js
 node_modules/**
 **/*.vsix
 examples/**

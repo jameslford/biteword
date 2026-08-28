@@ -1,34 +1,22 @@
-// Webview ↔ Host message protocol.
-
-export interface HostInit {
-  type: "init";
-  text: string;
+export interface HostRender {
+  type: "render";
   html: string;
   css: string;
-  origin: "initial";
 }
-export interface HostUpdate {
-  type: "update";
-  text: string;
-  html: string;
-  css: string;
-  origin: "external";
+export interface HostError {
+  type: "error";
+  message: string;
 }
 export interface HostCommand {
   type: "command";
   name: string;
-  action?: string;
-  value?: string | number;
 }
 
-export type HostMessage = HostInit | HostUpdate | HostCommand;
+export type HostMessage = HostRender | HostError | HostCommand;
 
 export interface WvReady    { type: "ready"; }
-export interface WvEdit     { type: "edit"; text: string; }
 export interface WvLog      { type: "log"; level: "log" | "warn" | "error"; msg: string; }
-export interface WvCommand  { type: "command"; name: string; }
-export interface WvSettings { type: "settings"; patch: Record<string, unknown>; }
-export type WebviewMessage = WvReady | WvEdit | WvLog | WvCommand | WvSettings;
+export type WebviewMessage = WvReady | WvLog;
 
 interface VsCodeApi {
   postMessage(msg: WebviewMessage): void;

@@ -32,6 +32,11 @@ export function paginate(
 
     while (queue.length > 0) {
       const el = queue[0];
+      if (el.classList.contains("bw-page-break")) {
+        queue.shift();
+        if (page.length > 0) break;
+        continue;
+      }
       const measured = measure(el.cloneNode(true) as HTMLElement);
       const h = measured.getBoundingClientRect().height;
 

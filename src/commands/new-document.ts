@@ -1,15 +1,5 @@
 import * as vscode from "vscode";
-import { DEFAULT_SETTINGS } from "../theme";
-
-const TEMPLATE = `---
-pageSize: ${DEFAULT_SETTINGS.pageSize}
-marginTB: ${DEFAULT_SETTINGS.marginTB}
-marginLR: ${DEFAULT_SETTINGS.marginLR}
-bodyFont: ${DEFAULT_SETTINGS.bodyFont}
-bodyFontSize: ${DEFAULT_SETTINGS.bodyFontSize}
----
-
-# Untitled
+const TEMPLATE = `# Untitled
 
 Start writing here.
 `;
@@ -27,6 +17,7 @@ export function registerNewDocument(): vscode.Disposable {
     });
     if (!target) return;
     await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(TEMPLATE));
-    await vscode.commands.executeCommand("vscode.openWith", target, "biteword.preview");
+    const document = await vscode.workspace.openTextDocument(target);
+    await vscode.window.showTextDocument(document);
   });
 }

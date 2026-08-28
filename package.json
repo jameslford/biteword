@@ -1,7 +1,7 @@
 {
   "name": "biteword",
   "displayName": "BiteWord",
-  "description": "Word-processor-style rich text editor for VS Code, backed by a diffable plain-text source format.",
+  "description": "Paginated Markdown preview and book publishing workflows for VS Code.",
   "version": "0.1.0",
   "publisher": "biteword",
   "repository": {
@@ -19,6 +19,23 @@
     "biteword-canonicalize": "./out/canonicalize-cli.js"
   },
   "contributes": {
+    "configurationDefaults": {
+      "files.associations": {
+        "*.bw": "markdown"
+      }
+    },
+    "customEditors": [
+      {
+        "viewType": "biteword.preview",
+        "displayName": "BiteWord Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.bw"
+          }
+        ],
+        "priority": "option"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -33,27 +50,14 @@
         {
           "type": "webview",
           "id": "biteword.sidebar",
-          "name": "Document"
+          "name": "Document",
+          "icon": "./assets/images/bt.svg"
         }
       ]
     },
-    "customEditors": [
-      {
-        "viewType": "biteword.preview",
-        "displayName": "BiteWord",
-        "selector": [
-          {
-            "filenamePattern": "*.bw"
-          }
-        ],
-        "options": {
-          "retainContextWhenHidden": true
-        }
-      }
-    ],
     "languages": [
       {
-        "id": "biteword",
+        "id": "markdown",
         "extensions": [
           ".bw"
         ],
@@ -69,7 +73,34 @@
     "commands": [
       {
         "command": "biteword.newDocument",
-        "title": "BiteWord: New Document"
+        "title": "BiteWord: New Markdown Document"
+      },
+      {
+        "command": "biteword.newBook",
+        "title": "BiteWord: New Book"
+      },
+      {
+        "command": "biteword.previewCurrent",
+        "title": "BiteWord: Open Preview",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "biteword.openTextEditor",
+        "title": "BiteWord: Open in Text Editor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "biteword.openMarkdownPreview",
+        "title": "BiteWord: Open Markdown Preview",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "biteword.previewBook",
+        "title": "BiteWord: Preview Book"
+      },
+      {
+        "command": "biteword.openTheme",
+        "title": "BiteWord: Open Theme"
       },
       {
         "command": "biteword.exportPdf",
@@ -83,7 +114,33 @@
         "command": "biteword.installGitattributes",
         "title": "BiteWord: Install Git Attributes for diff-friendly source control"
       }
-    ]
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "biteword.previewCurrent",
+          "when": "editorLangId == markdown && resourceExtname == .bw",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "biteword.openTextEditor",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@1"
+        },
+        {
+          "command": "biteword.previewCurrent",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@2"
+        },
+        {
+          "command": "biteword.openMarkdownPreview",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@3"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run build",
@@ -97,7 +154,7 @@
   },
   "devDependencies": {
     "@types/glob": "^8.1.0",
-    "@types/jsdom": "^28.0.3",
+    "@types/js-yaml": "^4.0.9",
     "@types/marked": "^5.0.2",
     "@types/mocha": "^10.0.1",
     "@types/node": "20.2.5",
@@ -109,12 +166,12 @@
     "esbuild": "^0.20.0",
     "eslint": "^8.41.0",
     "glob": "^8.1.0",
-    "jsdom": "^29.1.1",
     "mocha": "^10.2.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
+    "js-yaml": "^5.4.1",
     "marked": "^5.1.0"
   }
 }

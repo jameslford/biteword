@@ -1,13 +1,8 @@
 import * as vscode from "vscode";
-import { getActiveBitewordPanel } from "../preview";
+import { BiteWordPreviewManager } from "../preview";
 
-export function registerExportPdf(): vscode.Disposable {
-  return vscode.commands.registerCommand("biteword.exportPdf", async () => {
-    const panel = getActiveBitewordPanel();
-    if (!panel) {
-      vscode.window.showWarningMessage("Open a BiteWord document first.");
-      return;
-    }
-    panel.webview.postMessage({ type: "command", name: "print" });
+export function registerExportPdf(previewManager: BiteWordPreviewManager): vscode.Disposable {
+  return vscode.commands.registerCommand("biteword.exportPdf", () => {
+    previewManager.printActive();
   });
 }

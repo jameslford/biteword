@@ -1,0 +1,5 @@
+version: 1
+title: BiteWord Example
+theme: biteword-theme.yml
+sources:
+  - sample.bw
