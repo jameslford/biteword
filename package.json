@@ -1,82 +1,177 @@
 {
-  "name": "extension-biteword",
-  "displayName": "extension-biteword",
-  "description": "",
-  "version": "0.0.1",
+  "name": "biteword",
+  "displayName": "BiteWord",
+  "description": "Paginated Markdown preview and book publishing workflows for VS Code.",
+  "version": "0.1.0",
+  "publisher": "biteword",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jamesford/biteword"
+  },
   "engines": {
     "vscode": "^1.79.0"
   },
   "categories": [
     "Other"
   ],
-  "activationEvents": [
-    "onStartupFinished"
-  ],
   "main": "./out/extension.js",
+  "bin": {
+    "biteword-canonicalize": "./out/canonicalize-cli.js"
+  },
   "contributes": {
+    "configurationDefaults": {
+      "files.associations": {
+        "*.bw": "markdown"
+      }
+    },
     "customEditors": [
       {
         "viewType": "biteword.preview",
-        "displayName": "Preview",
+        "displayName": "BiteWord Preview",
         "selector": [
           {
             "filenamePattern": "*.bw"
           }
         ],
-        "options": {
-          "retainContextWhenHidden": true
-        }
+        "priority": "option"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "biteword",
+          "title": "BiteWord",
+          "icon": "./assets/images/bt.svg"
+        }
+      ]
+    },
+    "views": {
+      "biteword": [
+        {
+          "type": "webview",
+          "id": "biteword.sidebar",
+          "name": "Document",
+          "icon": "./assets/images/bt.svg"
+        }
+      ]
+    },
     "languages": [
       {
-        "id": "biteScript",
+        "id": "markdown",
         "extensions": [
           ".bw"
+        ],
+        "aliases": [
+          "BiteWord"
         ],
         "icon": {
           "light": "./assets/images/bt.svg",
           "dark": "./assets/images/bt.svg"
         }
+      }
+    ],
+    "commands": [
+      {
+        "command": "biteword.newDocument",
+        "title": "BiteWord: New Markdown Document"
       },
       {
-        "id": "biteSource",
-        "extensions": [
-          ".bd"
-        ],
-        "icon": {
-          "light": "./assets/images/bd.svg",
-          "dark": "./assets/images/bd.svg"
-        }
+        "command": "biteword.newBook",
+        "title": "BiteWord: New Book"
+      },
+      {
+        "command": "biteword.previewCurrent",
+        "title": "BiteWord: Open Preview",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "biteword.openTextEditor",
+        "title": "BiteWord: Open in Text Editor",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "biteword.openMarkdownPreview",
+        "title": "BiteWord: Open Markdown Preview",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "biteword.previewBook",
+        "title": "BiteWord: Preview Book"
+      },
+      {
+        "command": "biteword.openTheme",
+        "title": "BiteWord: Open Theme"
+      },
+      {
+        "command": "biteword.exportPdf",
+        "title": "BiteWord: Export to PDF"
+      },
+      {
+        "command": "biteword.exportHtml",
+        "title": "BiteWord: Export to HTML"
+      },
+      {
+        "command": "biteword.installGitattributes",
+        "title": "BiteWord: Install Git Attributes for diff-friendly source control"
       }
-    ]
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "biteword.previewCurrent",
+          "when": "editorLangId == markdown && resourceExtname == .bw",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "biteword.openTextEditor",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@1"
+        },
+        {
+          "command": "biteword.previewCurrent",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@2"
+        },
+        {
+          "command": "biteword.openMarkdownPreview",
+          "when": "resourceExtname == .bw",
+          "group": "navigation@3"
+        }
+      ]
+    }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
+    "vscode:prepublish": "npm run build",
+    "build": "node build/esbuild.mjs",
+    "watch": "node build/esbuild.mjs --watch",
+    "compile-tests": "tsc -p ./",
+    "pretest": "npm run compile-tests && npm run build && npm run lint",
     "lint": "eslint src --ext ts",
-    "test": "node ./out/test/runTest.js"
+    "test": "node ./out/test/runTest.js",
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/glob": "^8.1.0",
-    "@types/marked": "^5.0.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/marked": "^5.0.2",
     "@types/mocha": "^10.0.1",
     "@types/node": "20.2.5",
     "@types/vscode": "^1.79.0",
     "@typescript-eslint/eslint-plugin": "^5.59.8",
     "@typescript-eslint/parser": "^5.59.8",
-    "@vscode/test-electron": "^2.3.2",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.9.1",
+    "esbuild": "^0.20.0",
     "eslint": "^8.41.0",
     "glob": "^8.1.0",
     "mocha": "^10.2.0",
-    "typescript": "^5.1.3"
+    "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@vscode/webview-ui-toolkit": "^1.2.2",
-    "marked": "^5.1.0",
-    "puppeteer": "^20.7.2",
-    "string-pixel-width": "^1.11.0"
+    "gray-matter": "^4.0.3",
+    "js-yaml": "^5.4.1",
+    "marked": "^5.1.0"
   }
 }

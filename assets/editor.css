@@ -1,22 +1,86 @@
-.innerPage {
-    /* background-color: whitesmoke;
-    color: black; */
-
-    background-color: rgba(255, 255, 255, 0.035);
-    margin-bottom: 5px;
-    box-shadow: 5px 5px 10px 10px rgba(12, 12, 12, 0.07),
-        2px 2px 11px -4px rgba(0, 0, 0, 0.60);
-    height: 29.7cm;
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
 }
 
-body .new-page {
-    background-color: hwb(0 100% 0% / 0.118);
-    outline: none;
-    color: black;
+body {
+  background: #2b2b2b;
+  color: #111;
 }
 
-
-body.vscode-dark .new-page {
-    background-color: #333333;
-    color: white;
+#error {
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 12px 16px;
+  color: var(--vscode-errorForeground);
+  background: var(--vscode-inputValidation-errorBackground);
+  border: 1px solid var(--vscode-inputValidation-errorBorder);
+  white-space: pre-wrap;
 }
+
+#pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 12px 80px;
+}
+
+.bw-page {
+  width: var(--bw-page-width, 794px);
+  min-height: var(--bw-page-height, 1123px);
+  background: #ffffff;
+  color: #111;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+
+.bw-content {
+  width: 100%;
+  min-height: var(--bw-page-height, 1123px);
+  padding: var(--bw-margin-top, 72px) var(--bw-margin-right, 72px) var(--bw-margin-bottom, 72px) var(--bw-margin-left, 72px);
+  box-sizing: border-box;
+}
+
+.bw-spacer { height: 1lh; min-height: 1em; }
+.bw-empty-source { min-height: 1px; }
+.bw-page-break { display: none; }
+.bw-content ul, .bw-content ol { margin: 0 0 0.6em 1.6em; padding: 0; }
+.bw-content li { margin: 0 0 0.2em; }
+
+.bw-content blockquote {
+  margin: 0 0 0.6em;
+  padding-left: 1em;
+  border-left: 3px solid #ccc;
+  color: #444;
+}
+
+.bw-content pre {
+  background: #f4f4f4;
+  padding: 0.6em 1em;
+  overflow-x: auto;
+  font-family: "Courier New", monospace;
+  font-size: 0.9em;
+}
+
+.bw-content code {
+  font-family: "Courier New", monospace;
+  font-size: 0.95em;
+  background: #f4f4f4;
+  padding: 0 0.2em;
+}
+.bw-content pre code { background: transparent; padding: 0; }
+
+.bw-content hr { border: none; border-top: 1px solid #ccc; margin: 1em 0; }
+.bw-content img { max-width: 100%; height: auto; }
+.bw-content a { color: #06c; }
+
+@media print {
+  body { background: white; }
+  #pages { padding: 0; gap: 0; }
+  .bw-page { box-shadow: none; page-break-after: always; }
+  .bw-page:last-child { page-break-after: auto; }
+  @page { margin: 0; }
+}
+

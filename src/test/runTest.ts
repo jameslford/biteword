@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { existsSync } from 'fs';
 
 import { runTests } from '@vscode/test-electron';
 
@@ -11,9 +12,12 @@ async function main() {
 		// The path to test runner
 		// Passed to --extensionTestsPath
 		const extensionTestsPath = path.resolve(__dirname, './suite/index');
+		const installedMacExecutable = '/Applications/Visual Studio Code.app/Contents/MacOS/Code';
+		const vscodeExecutablePath = process.env.VSCODE_EXECUTABLE_PATH
+			|| (process.platform === 'darwin' && existsSync(installedMacExecutable) ? installedMacExecutable : undefined);
 
 		// Download VS Code, unzip it and run the integration test
-		await runTests({ extensionDevelopmentPath, extensionTestsPath });
+		await runTests({ extensionDevelopmentPath, extensionTestsPath, vscodeExecutablePath });
 	} catch (err) {
 		console.error('Failed to run tests', err);
 		process.exit(1);

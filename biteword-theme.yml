@@ -1,0 +1,23 @@
+page:
+  size: A4
+  margins:
+    top: 1in
+    right: 1in
+    bottom: 1in
+    left: 1in
+
+styles:
+  body:
+    fontFamily: Georgia
+    fontSize: 12pt
+    lineHeight: 1.5
+  h1:
+    fontFamily: Georgia
+    fontSize: 24pt
+    marginBottom: 18pt
+  h2:
+    fontSize: 18pt
+    marginBottom: 12pt
+  p:
+    marginTop: 0
+    marginBottom: 0.6em

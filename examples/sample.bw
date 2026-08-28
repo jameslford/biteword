@@ -1,0 +1,27 @@
+# The Sample Document
+
+This is ordinary Markdown. You can use **bold**, *italic*, `inline code`, links,
+images, lists, and the rest of the normal Markdown writing experience.
+
+
+That empty line creates visible vertical space in the paginated preview.
+
+
+
+Three empty lines create three lines of space. Element styling belongs in
+`biteword-theme.yml`, so every heading or paragraph remains consistent throughout
+a book.
+
+## Lists work too
+
+- First point
+- Second point
+- Third point with **Markdown emphasis**
+
+1. Numbered
+2. Lists
+3. As well
+
+> Block quotes are supported and can be styled globally by the theme.
+
+Edit this file in VS Code, then run **BiteWord: Open Preview**.
